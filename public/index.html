@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Movie Catalog</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .movie { border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+    form { margin-top: 20px; }
+    input { margin: 5px; padding: 5px; }
+    button { padding: 5px 10px; }
+  </style>
+</head>
+<body>
+  <h1>Movie Catalog</h1>
+  <div id="movies"></div>
+  <h2>Add New Movie</h2>
+  <form id="addMovieForm">
+    <input type="text" id="title" placeholder="Title" required>
+    <input type="text" id="director" placeholder="Director" required>
+    <input type="text" id="genre" placeholder="Genre">
+    <input type="number" id="releaseYear" placeholder="Release Year">
+    <input type="number" id="rating" placeholder="Rating (0-10)" min="0" max="10" step="0.1">
+    <input type="number" id="duration" placeholder="Duration (min)">
+    <input type="text" id="language" placeholder="Language" value="English">
+    <button type="submit">Add Movie</button>
+  </form>
+
+  <script>
+    const moviesDiv = document.getElementById('movies');
+    const form = document.getElementById('addMovieForm');
+
+    function loadMovies() {
+      fetch('/api/movies')
+        .then(res => res.json())
+        .then(movies => {
+          moviesDiv.innerHTML = '';
+          movies.forEach(movie => {
+            const div = document.createElement('div');
+            div.className = 'movie';
+            div.innerHTML = `
+              <h3>${movie.title}</h3>
+              <p><strong>Director:</strong> ${movie.director}</p>
+              <p><strong>Genre:</strong> ${movie.genre || 'N/A'}</p>
+              <p><strong>Release Year:</strong> ${movie.releaseYear || 'N/A'}</p>
+              <p><strong>Rating:</strong> <span id="rating-${movie._id}">${movie.rating || 'N/A'}</span> <button onclick="editField('${movie._id}', 'rating')">Edit</button></p>
+              <p><strong>Duration:</strong> <span id="duration-${movie._id}">${movie.duration || 'N/A'}</span> min <button onclick="editField('${movie._id}', 'duration')">Edit</button></p>
+              <p><strong>Language:</strong> ${movie.language}</p>
+              <button onclick="deleteMovie('${movie._id}')">Delete</button>
+            `;
+            moviesDiv.appendChild(div);
+          });
+        });
+    }
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const data = {
+        title: document.getElementById('title').value,
+        director: document.getElementById('director').value,
+        genre: document.getElementById('genre').value || undefined,
+        releaseYear: parseInt(document.getElementById('releaseYear').value) || undefined,
+        rating: parseFloat(document.getElementById('rating').value) || undefined,
+        duration: parseInt(document.getElementById('duration').value) || undefined,
+        language: document.getElementById('language').value || 'English'
+      };
+      fetch('/api/movies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+      .then(res => res.json())
+      .then(() => {
+        loadMovies();
+        form.reset();
+      });
+    });
+
+    function deleteMovie(id) {
+      fetch(`/api/movies/${id}`, { method: 'DELETE' })
+        .then(() => loadMovies());
+    }
+
+    function editField(id, field) {
+      const span = document.getElementById(`${field}-${id}`);
+      const currentValue = span.textContent === 'N/A' ? '' : span.textContent;
+      const input = document.createElement('input');
+      input.type = 'number';
+      if (field === 'rating') {
+        input.min = '0';
+        input.max = '10';
+        input.step = '0.1';
+      } else {
+        input.min = '0';
+      }
+      input.value = currentValue;
+      input.onblur = () => updateField(id, field, input.value);
+      input.onkeydown = (e) => { if (e.key === 'Enter') updateField(id, field, input.value); };
+      span.innerHTML = '';
+      span.appendChild(input);
+      input.focus();
+    }
+
+    function updateField(id, field, value) {
+      const updateData = {};
+      updateData[field] = field === 'rating' ? parseFloat(value) : parseInt(value);
+      fetch(`/api/movies/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updateData)
+      })
+      .then(() => loadMovies());
+    }
+
+    loadMovies();
+  </script>
+</body>
+</html>
